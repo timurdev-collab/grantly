@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -148,6 +149,8 @@ internal fun AdvisorDirectoryContent(onBack: () -> Unit) {
     var chatId by remember(userId) { mutableStateOf<String?>(null) }
     var openingChat by remember(userId) { mutableStateOf(false) }
     var chatError by remember(userId) { mutableStateOf<String?>(null) }
+    var chatJob by remember(userId) { mutableStateOf<Job?>(null) }
+    var chatRequest by remember(userId) { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val forest = Color(0xFF123E30)
 
@@ -175,7 +178,14 @@ internal fun AdvisorDirectoryContent(onBack: () -> Unit) {
         when {
             showingRequests -> showingRequests = false
             chatId != null -> chatId = null
-            selected != null -> selected = null
+            selected != null -> {
+                chatRequest++
+                chatJob?.cancel()
+                chatJob = null
+                openingChat = false
+                chatError = null
+                selected = null
+            }
             else -> onBack()
         }
     }
@@ -228,14 +238,19 @@ internal fun AdvisorDirectoryContent(onBack: () -> Unit) {
         OutlinedButton(onClick = {
             openingChat = true
             chatError = null
-            scope.launch {
+            val request = ++chatRequest
+            chatJob = scope.launch {
+                fun isCurrent() = chatRequest == request &&
+                    AuthRepository.session?.userId == userId && selected?.id == advisor.id
                 try {
                     val id = AdvisorMessagesRepository.startAdvisorChat(advisor.id)
-                    if (AuthRepository.session?.userId == userId) chatId = id
+                    if (isCurrent()) chatId = id
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (failure: Exception) {
-                    chatError = failure.message ?: "Unable to open advisor conversation."
+                    if (isCurrent()) chatError = failure.message ?: "Unable to open advisor conversation."
                 } finally {
-                    openingChat = false
+                    if (isCurrent()) openingChat = false
                 }
             }
         }, enabled = !openingChat) { Text(if (openingChat) "Opening conversation…" else "Send a message") }
