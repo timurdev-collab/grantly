@@ -36,6 +36,12 @@ internal data class AdvisorDirectoryItem(
     val featured: Boolean
 )
 
+internal fun AdvisorDirectoryItem.matchesSearch(query: String): Boolean {
+    val haystack = listOf(name, title, organization, summary, bio)
+        .plus(specialties).plus(countries).plus(languages).joinToString(" ")
+    return haystack.contains(query.trim(), ignoreCase = true)
+}
+
 /**
  * A directory request carries the current account's bearer token. Bound its
  * response and discard it if the account changes before the result is consumed.
@@ -272,11 +278,7 @@ internal fun AdvisorDirectoryContent(onBack: () -> Unit) {
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(14.dp))
-    val matches = advisors.filter { advisor ->
-        val haystack = listOf(advisor.name, advisor.title, advisor.organization, advisor.summary, advisor.bio)
-            .plus(advisor.specialties).plus(advisor.countries).plus(advisor.languages).joinToString(" ")
-        haystack.contains(query.trim(), ignoreCase = true)
-    }
+    val matches = advisors.filter { it.matchesSearch(query) }
     if (matches.isEmpty()) {
         Text(if (query.isBlank()) "No approved advisors are available yet." else "No advisors match your search.")
     }
