@@ -267,14 +267,14 @@ internal fun AdvisorDirectoryContent(onBack: () -> Unit) {
     OutlinedTextField(
         value = query,
         onValueChange = { query = it },
-        label = { Text("Search advisors, expertise, countries") },
+        label = { Text("Search advisors, expertise, countries, languages") },
         singleLine = true,
         modifier = Modifier.fillMaxWidth()
     )
     Spacer(Modifier.height(14.dp))
     val matches = advisors.filter { advisor ->
-        val haystack = listOf(advisor.name, advisor.title, advisor.organization, advisor.summary)
-            .plus(advisor.specialties).plus(advisor.countries).joinToString(" ")
+        val haystack = listOf(advisor.name, advisor.title, advisor.organization, advisor.summary, advisor.bio)
+            .plus(advisor.specialties).plus(advisor.countries).plus(advisor.languages).joinToString(" ")
         haystack.contains(query.trim(), ignoreCase = true)
     }
     if (matches.isEmpty()) {
